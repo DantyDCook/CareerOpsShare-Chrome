@@ -158,3 +158,50 @@ test('inferred metadata can be used to reset visible source and ID on each URL e
   assert.deepEqual(metadata, {source:'Indeed',sourceId:'indeed',jobId:'4fbfcf9afb5cbb7e'});
   assert.deepEqual(inferJobMetadata(''), {source:'Shared text',sourceId:'shared_text',jobId:''});
 });
+
+
+// Browser-independent fixtures exercise the exact injected list-capture function.
+import { readFileSync as readCaptureSource } from 'node:fs';
+import { test as listCaptureTest } from 'node:test';
+import { strict as listAssert } from 'node:assert';
+const uiSource = readCaptureSource(new URL('../ui.js', import.meta.url), 'utf8');
+const injectedSource = uiSource.slice(uiSource.indexOf('function captureVisibleJobLinks()'),
+  uiSource.indexOf('function installVisibleListCapture()'));
+const runListCapture = new Function('location', 'document', 'innerHeight', 'innerWidth',
+  'getComputedStyle', 'URL', injectedSource + '\nreturn captureVisibleJobLinks();');
+function fakeJobAnchor(href, title = 'Data Analyst', top = 20) {
+  return {
+    getBoundingClientRect: () => ({width: 50, height: 20, top, bottom: top + 20, left: 10, right: 60}),
+    getAttribute: () => href,
+    innerText: title,
+  };
+}
+function listCaptureFixture(host, links) {
+  return runListCapture({hostname: host, href: 'https://' + host + '/jobs'},
+    {querySelectorAll: () => links}, 800, 1200,
+    () => ({visibility: 'visible', opacity: '1'}), URL);
+}
+listCaptureTest('visible job capture canonicalizes supported providers and deduplicates', () => {
+  const cases = [
+    ['www.indeed.com', '/rc/clk?jk=abcdef1234&token=private', 'https://www.indeed.com/viewjob?jk=abcdef1234'],
+    ['app.joinhandshake.com', '/stu/jobs/1234567?token=private', 'https://app.joinhandshake.com/stu/jobs/1234567'],
+    ['www.linkedin.com', '/jobs/search-results/?currentJobId=4480566281&trk=x', 'https://www.linkedin.com/jobs/view/4480566281/'],
+    ['www.glassdoor.com', '/job-listing/data-analyst.htm?jl=123456789&token=private', 'https://www.glassdoor.com/job-listing/data-analyst.htm?jl=123456789'],
+  ];
+  for (const [host, href, expected] of cases) {
+    const result = listCaptureFixture(host, [
+      fakeJobAnchor(href, 'Offscreen', 2000), fakeJobAnchor(href), fakeJobAnchor(href, 'Duplicate'),
+      fakeJobAnchor('https://evil.example' + href), fakeJobAnchor('/login?token=private'),
+    ]);
+    listAssert.equal(result.jobs.length, 1);
+    listAssert.equal(result.jobs[0].canonical, expected);
+    listAssert.equal(result.jobs[0].title, 'Data Analyst');
+  }
+});
+listCaptureTest('visible job capture limits output and rejects unsupported pages', () => {
+  const links = Array.from({length: 31}, (_, i) => fakeJobAnchor('/stu/jobs/' + (1000 + i)));
+  const result = listCaptureFixture('app.joinhandshake.com', links);
+  listAssert.equal(result.jobs.length, 30);
+  listAssert.equal(result.limited, true);
+  listAssert.equal(listCaptureFixture('evil.example', links).unsupported, true);
+});
