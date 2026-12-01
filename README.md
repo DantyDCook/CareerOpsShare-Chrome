@@ -25,6 +25,12 @@ Chrome loads the extension locally. It is **not Chrome Web Store published** or 
 4. Choose **Quick Analyze**, **Build & Store**, or **Full Application**; select **CareerOps Standard** or **CareerOps JSON**.
 5. Click **Copy request**, or **Copy + Open ChatGPT**. **Paste and send it yourself** in ChatGPT.
 
+### Visible job list capture (experimental)
+
+On desktop Chrome, sign in normally to LinkedIn, Indeed, Handshake, or Glassdoor. Open the jobs/recommendations page, scroll to the desired links, then invoke CareerOps Share. Under the existing single-job form, choose **Capture visible job links**. Select the desired rows, review the generated requests, and choose **Copy selected jobs**. Paste and submit manually in CareerOps. Each selected link produces a separate existing v1.0 ANALYZE request; no new Engine batch schema is assumed.
+
+Capture is limited to 30 distinct supported job links in the current viewport per click. It does not automatically scroll, paginate, open jobs, access login state, retrieve full descriptions, collect cookies, send requests, or submit applications. Not all providers expose job IDs in visible anchors; unsupported cards are skipped. Review titles and URLs before sharing. Use only where the website permits this workflow. Desktop Chrome acceptance is still required; normal Android Chrome does not support this unpacked extension.
+
 ### Right-click share
 Right-click **a job page**, **selected job-description text**, or **a job posting link** and choose a CareerOps action from the context menu. A full-page editor opens. Clicking a link captures the **link target** rather than the surrounding listing page. If extraction is restricted, paste the description manually.
 
