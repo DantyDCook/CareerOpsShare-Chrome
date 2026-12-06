@@ -1,0 +1,3 @@
+# Controller template
+
+Before dispatch: record authority, task ID, exact baseline, dependency and ownership checks, approval/validation policy, allowed paths and next action. Preserve current work and holds. Use the existing issue or handoff protocol for each assignment. After a meaningful transition (including a blocked or failed result), reconcile the receipt and update the [ledger](../../TASK_LEDGER.md) or canonical task record and its index; never promote unverified status. Independent evidence and approvals must come from the required reviewer, not from the implementing worker. Do not dispatch from a PREPARED scaffold.

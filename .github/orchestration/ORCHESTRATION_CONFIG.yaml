@@ -1,0 +1,9 @@
+# Inert documentation metadata. No runtime shall consume this file without separate approval.
+schema_version: 1
+standard_version: '1.0.0'
+mode: PREPARED
+orchestration_enabled: false
+autonomous_execution_enabled: false
+deployment_enabled: false
+protected_operations_require_explicit_authorization: true
+ledger: TASK_LEDGER.md
