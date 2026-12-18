@@ -4,6 +4,18 @@
  */
 export const SCHEMA_VERSION = '1.0';
 export const MAX_CONTENT_CHARS = 100_000;
+export const RESPONSE_INSTRUCTIONS = "Begin the reply with one copy-ready title: CO <Employer> | <Short Role>. Verify the employer and role; treat the supplied title as an unverified hint. If either cannot be verified, use CO <Source> | #<Posting ID> (use unknown if the source posting ID is unavailable). On the next line report the source posting ID and verified CareerOps job key and analysis ID, if available. Never invent identifiers or claim you renamed the chat. Keep the same title for follow-ups in this chat. Then fulfill the exact requested action.";
+
+function cleanTitlePart(value) {
+  if (typeof value !== 'string') return '';
+  const part = value.replace(/[\s\p{Cc}\p{Cf}|]+/gu, ' ').trim();
+  return part.length <= 240 && !part.includes('://') ? part : '';
+}
+
+function sourceTitleHint(job) {
+  return 'CO ' + (cleanTitlePart(job.source) || 'Shared text') + ' | #' + (cleanTitlePart(job.job_id) || 'unknown');
+}
+
 
 export const ACTIONS = Object.freeze({
   'quick-analyze': 'ANALYZE',
@@ -183,9 +195,16 @@ export function createRequest(draft, action = ACTIONS['quick-analyze']) {
   const combined = sections.join('\n\n');
   const wasTruncated = Boolean(draft.wasTruncated || combined.length > MAX_CONTENT_CHARS ||
     (typeof draft.description === 'string' && draft.description.trim().length > MAX_CONTENT_CHARS));
+  const role = cleanTitlePart(subject);
+  const employer = cleanTitlePart(company);
+  // A changed posting URL can leave captured employer/role metadata stale.
+  const titleHint = !urlChanged && employer && role
+    ? 'CO ' + employer + ' | ' + role
+    : sourceTitleHint({source, job_id: jobId});
   return {
     schema_version: SCHEMA_VERSION,
     action,
+    title_hint: titleHint,
     job: {
       source,
       source_id: sourceId,
@@ -202,6 +221,9 @@ export function createRequest(draft, action = ACTIONS['quick-analyze']) {
 export function renderStandard(request) {
   const j = request.job;
   const lines = [
+    typeof request.title_hint === 'string' && /^CO [^\r\n|]+ \| [^\r\n|]+$/.test(request.title_hint)
+      ? request.title_hint.replace(/[\p{Cc}\p{Cf}]/gu, ' ') : sourceTitleHint(j),
+    '',
     'Analyze this job using CareerOps:',
     '',
     'CAREEROPS_REQUEST',
@@ -212,6 +234,7 @@ export function renderStandard(request) {
     `job_id: ${j.job_id ?? 'unknown'}`,
     `canonical_url: ${j.canonical_url ?? 'none'}`,
   ];
+  lines.push('', 'Response requirements:', RESPONSE_INSTRUCTIONS);
   const instructions = actionInstructions(request.action);
   if (instructions) lines.push('', 'Execution requirements:', instructions);
   lines.push('', 'Shared content:', j.raw_shared_content || j.canonical_url || '');
@@ -224,6 +247,8 @@ export function renderJson(request) {
     schema_version: request.schema_version,
     action: request.action,
     ...(instructions ? { execution_instructions: instructions } : {}),
+    title_hint: request.title_hint || sourceTitleHint(request.job),
+    response_instructions: RESPONSE_INSTRUCTIONS,
     job: request.job,
   }, null, 2);
 }

@@ -71,7 +71,7 @@ test('truncates capture and declares was_truncated', () => {
 test('standard text matches Android compatibility headers', () => {
   const draft = captureToDraft({pageUrl:'https://www.linkedin.com/jobs/view/4489850521/', jobTitle:'Analyst'});
   const rendered = renderRequest(createRequest(draft, ACTIONS['quick-analyze']));
-  assert.ok(rendered.startsWith('Analyze this job using CareerOps:\n\nCAREEROPS_REQUEST\n'));
+  assert.ok(rendered.startsWith('CO LinkedIn | #4489850521\n\nAnalyze this job using CareerOps:\n\nCAREEROPS_REQUEST\n'));
   assert.match(rendered, /schema_version: 1\.0/);
   assert.match(rendered, /action: ANALYZE/);
   assert.match(rendered, /job_id: 4489850521/);
@@ -98,7 +98,7 @@ test('JSON profile retains exact logical job fields and optional instructions', 
   const draft = captureToDraft({pageUrl:'https://www.indeed.com/viewjob?jk=4fbfcf9afb5cbb7e',
     title:'Data Analyst', company:'Acme', description:'SQL'});
   const analysis = JSON.parse(renderRequest(createRequest(draft), 'careerops_json'));
-  assert.deepEqual(Object.keys(analysis), ['schema_version', 'action', 'job']);
+  assert.deepEqual(Object.keys(analysis), ['schema_version', 'action', 'title_hint', 'response_instructions', 'job']);
   assert.deepEqual(Object.keys(analysis.job), [
     'source', 'source_id', 'job_id', 'original_url', 'canonical_url',
     'subject', 'was_truncated', 'raw_shared_content',
@@ -157,4 +157,26 @@ test('inferred metadata can be used to reset visible source and ID on each URL e
   const metadata = inferJobMetadata('https://www.indeed.com/viewjob?jk=4fbfcf9afb5cbb7e');
   assert.deepEqual(metadata, {source:'Indeed',sourceId:'indeed',jobId:'4fbfcf9afb5cbb7e'});
   assert.deepEqual(inferJobMetadata(''), {source:'Shared text',sourceId:'shared_text',jobId:''});
+});
+
+test('all actions lead with employer and role, require verified identifiers and preserve JSON job shape', () => {
+  const draft = captureToDraft({pageUrl:'https://www.linkedin.com/jobs/view/4489850521/',jobTitle:'Data Analyst',company:'Acme'});
+  for (const action of Object.values(ACTIONS)) {
+    const request = createRequest(draft, action);
+    const text = renderRequest(request);
+    const json = JSON.parse(renderRequest(request, 'careerops_json'));
+    assert.ok(text.startsWith('CO Acme | Data Analyst\n'));
+    assert.match(text, /Response requirements:/);
+    assert.match(text, /Never invent identifiers/);
+    assert.equal(json.title_hint, 'CO Acme | Data Analyst');
+    assert.match(json.response_instructions, /Keep the same title for follow-ups/);
+  }
+});
+
+test('missing, stale and multiline title data use conservative single-line hints', () => {
+  const draft = captureToDraft({pageUrl:'https://www.linkedin.com/jobs/view/4489850521/', jobTitle:'Data\nAnalyst', company:'Acme|Labs'});
+  assert.equal(createRequest(draft).title_hint, 'CO Acme Labs | Data Analyst');
+  draft.canonicalUrl = 'https://www.indeed.com/viewjob?jk=abc123';
+  assert.equal(createRequest(draft).title_hint, 'CO Indeed | #abc123');
+  assert.equal(createRequest(captureToDraft({description:'unstructured'})).title_hint, 'CO Shared text | #unknown');
 });

@@ -72,3 +72,7 @@ python scripts\package.py --out-dir dist
 - **Program system of record:** `DantyDCook/CareerOps` — tracks the new Chrome component and its dependencies.
 
 See `docs/ROADMAP.md` and `docs/LOCALCI.md`.
+
+## Thread title hints (v0.1.1)
+
+Every standard request leads with `CO <Employer> | <Role>` when both are captured or entered. Missing metadata or a changed posting URL falls back to `CO <Source> | #<Posting ID>` (`unknown` when unavailable). The hint is unverified: the response requirements ask the destination to verify employer/role, emit a copy-ready title and verified identifier receipt, preserve it for follow-ups, and never claim a sidebar rename. All three actions retain their original v1.0 semantics. The JSON profile adds optional `title_hint` and `response_instructions` fields; existing job keys and build instructions remain intact. No new permissions, automatic submission, or network access.
