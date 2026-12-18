@@ -9,7 +9,7 @@ const read = (name) => readFileSync(resolve(root, name), 'utf8');
 test('Manifest V3 permission and code boundary', () => {
   const m = JSON.parse(read('manifest.json'));
   assert.equal(m.manifest_version, 3);
-  assert.equal(m.version, '0.1.0');
+  assert.equal(m.version, '0.1.1');
   assert.ok(m.permissions.includes('activeTab'));
   assert.ok(m.permissions.includes('scripting'));
   assert.ok(m.permissions.includes('contextMenus'));
